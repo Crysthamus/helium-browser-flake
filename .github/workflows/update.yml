@@ -1,0 +1,97 @@
+name: Update Helium
+
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Update
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v32
+
+      - name: Check upstream releases
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          latest_linux=$(gh api repos/imputnet/helium-linux/releases/latest --jq '.tag_name // empty')
+          latest_macos=$(gh api repos/imputnet/helium-macos/releases/latest --jq '.tag_name // empty')
+          latest_linux=${latest_linux#v}
+          latest_macos=${latest_macos#v}
+          current=$(sed -n 's/^[[:space:]]*version = "\(.*\)";/\1/p' package.nix | head -n 1)
+
+          if [ -z "$latest_linux" ] || [ -z "$latest_macos" ] || [ -z "$current" ]; then
+            echo "::error::Failed to determine the upstream (or perhaps the current) Helium version."
+            exit 1
+          fi
+
+          if [ "$latest_linux" != "$latest_macos" ]; then
+            echo "::error::Helium releases differ, linux: ($latest_linux), macOS: ($latest_macos)."
+            exit 1
+          fi
+
+          {
+            echo "current=$current"
+            echo "latest=$latest_linux"
+            if [ "$current" = "$latest_linux" ]; then
+              echo "changed=false"
+            else
+              echo "changed=true"
+            fi
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Update package.nix
+        if: steps.release.outputs.changed == 'true'
+        env:
+          VERSION: ${{ steps.release.outputs.latest }}
+        run: python3 update.py "$VERSION"
+
+      - name: Verify update
+        if: steps.release.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          nix fmt -- --check .
+          nix flake check --all-systems --no-build
+          nix build --no-link -L .#helium
+          nix build --no-link -L \
+            .#checks.x86_64-linux.lib \
+            .#checks.x86_64-linux.settings \
+            .#checks.x86_64-linux.home-manager \
+            .#checks.x86_64-linux.package
+
+      - name: Open pull request.
+        if: steps.release.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@v8
+        with:
+          add-paths: package.nix
+          branch: helium-update
+          delete-branch: true
+          commit-message: "chore: update helium to ${{ steps.release.outputs.latest }}"
+          title: "chore: update helium to ${{ steps.release.outputs.latest }}"
+          body: |
+            Updates Helium (`${{ steps.release.outputs.current }}`) to `${{ steps.release.outputs.latest }}`
+            Also refreshes the source hashes
+
+            Upstream releases:
+            - https://github.com/imputnet/helium-linux/releases/tag/${{ steps.release.outputs.latest }}
+            - https://github.com/imputnet/helium-macos/releases/tag/${{ steps.release.outputs.latest }}
