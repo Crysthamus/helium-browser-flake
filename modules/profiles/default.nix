@@ -32,8 +32,8 @@ in
             default = null;
             example = "corgi";
             description = ''
-              Profile avatar: one of Chromium's built-in icons (`${lib.concatStringsSep "`, `" (lib.attrNames avatars)}`) or a path to a PNG or JPEG image.  
-	    '';
+                            Profile avatar: one of Chromium's built-in icons (`${lib.concatStringsSep "`, `" (lib.attrNames avatars)}`) or a path to a PNG or JPEG image.  
+              	    '';
           };
 
           settings = mkOption {
