@@ -47,20 +47,20 @@
 
 let
   pname = "helium";
-  version = "0.22.7.1";
+  version = "0.23.4.1";
 
   sources = {
     x86_64-linux = {
       arch = "x86_64";
-      hash = "sha256-eTzO/hwYkCMK3Njaf3styZPrs61gzRdZIc3Fd4IH3M0=";
+      hash = "sha256-Bez6BMWjKXBGFWr8y3LDli0hCPpG2VZjmeA6dj0/0/o=";
     };
     aarch64-linux = {
       arch = "arm64";
-      hash = "sha256-BYxize9KlsRrbX3sJZTOg015yk+Wagxh2Ltyc20msMs=";
+      hash = "sha256-OnyFcFCY4c+exTlobpVKfqtKsaY5QC0fG9nlJBC7QQ8=";
     };
     aarch64-darwin = {
       arch = "arm64";
-      hash = "sha256-pDy7HP1OiicCqQ/O826jcVn47X5FCg+Hcjuu5wHZ+YM=";
+      hash = "sha256-WM+nPeldCg7oQ2gHl7qpOBm9guM9/0CiZhYvVQ74Uzc=";
     };
   };
 
